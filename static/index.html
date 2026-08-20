@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard - Evaluación de Crédito</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen p-6">
+
+<div class="max-w-3xl mx-auto space-y-6">
+
+  <h1 class="text-2xl font-bold text-slate-800">Evaluación de Crédito</h1>
+
+  <!-- Formulario -->
+  <div class="bg-white rounded-xl shadow p-6">
+    <h2 class="text-lg font-semibold text-slate-700 mb-4">Nueva solicitud</h2>
+    <form id="form-credito" class="flex flex-wrap gap-4 items-end">
+      <div>
+        <label class="block text-sm text-slate-600 mb-1">Cédula</label>
+        <input type="text" id="cedula" required
+          class="border border-slate-300 rounded-lg px-3 py-2 w-48 focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <div>
+        <label class="block text-sm text-slate-600 mb-1">Score</label>
+        <input type="number" id="score" required
+          class="border border-slate-300 rounded-lg px-3 py-2 w-32 focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <button type="submit"
+        class="bg-blue-600 hover:bg-blue-700 text-white font-medium px-5 py-2 rounded-lg transition">
+        Evaluar
+      </button>
+    </form>
+  </div>
+
+  <!-- Tarjeta de resultado -->
+  <div id="resultado" class="hidden bg-white rounded-xl shadow p-6">
+    <h2 class="text-lg font-semibold text-slate-700 mb-3">Resultado</h2>
+    <div class="flex items-center justify-between">
+      <div>
+        <p class="text-sm text-slate-500">ID solicitud</p>
+        <p id="res-id" class="font-medium text-slate-800"></p>
+        <p class="text-sm text-slate-500 mt-2">Cédula</p>
+        <p id="res-cedula" class="font-medium text-slate-800"></p>
+        <p class="text-sm text-slate-500 mt-2">Cupo otorgado</p>
+        <p id="res-cupo" class="font-medium text-slate-800"></p>
+      </div>
+      <span id="res-badge" class="px-4 py-2 rounded-full font-semibold text-sm"></span>
+    </div>
+  </div>
+
+  <!-- Historial -->
+  <div class="bg-white rounded-xl shadow p-6">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-semibold text-slate-700">Historial de solicitudes</h2>
+      <button onclick="cargarHistorial()"
+        class="text-sm text-blue-600 hover:underline">Actualizar</button>
+    </div>
+    <table class="w-full text-left text-sm">
+      <thead>
+        <tr class="border-b border-slate-200 text-slate-500">
+          <th class="py-2">ID</th>
+          <th class="py-2">Cédula</th>
+          <th class="py-2">Score</th>
+          <th class="py-2">Resultado</th>
+          <th class="py-2">Cupo</th>
+          <th class="py-2">Fecha</th>
+        </tr>
+      </thead>
+      <tbody id="tabla-historial"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+const API_BASE = window.location.origin;
+
+document.getElementById('form-credito').addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const cedula = document.getElementById('cedula').value;
+  const score = parseInt(document.getElementById('score').value);
+
+  try {
+    const res = await fetch(`${API_BASE}/evaluar-credito`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cedula, score })
+    });
+
+    if (!res.ok) throw new Error('Error en la solicitud');
+
+    const data = await res.json();
+    mostrarResultado(data);
+    cargarHistorial();
+    e.target.reset();
+  } catch (err) {
+    alert('Ocurrió un error al evaluar el crédito: ' + err.message);
+  }
+});
+
+function mostrarResultado(data) {
+  const contenedor = document.getElementById('resultado');
+  const badge = document.getElementById('res-badge');
+
+  document.getElementById('res-id').textContent = data.id;
+  document.getElementById('res-cedula').textContent = data.cedula;
+  document.getElementById('res-cupo').textContent = data.cupo
+    ? `$${data.cupo.toLocaleString('es-CO')} COP`
+    : 'No aplica';
+
+  if (data.resultado === 'Aprobado') {
+    badge.textContent = 'Aprobado';
+    badge.className = 'px-4 py-2 rounded-full font-semibold text-sm bg-green-100 text-green-700';
+  } else {
+    badge.textContent = 'Rechazado';
+    badge.className = 'px-4 py-2 rounded-full font-semibold text-sm bg-red-100 text-red-700';
+  }
+
+  contenedor.classList.remove('hidden');
+}
+
+async function cargarHistorial() {
+  try {
+    const res = await fetch(`${API_BASE}/solicitudes`);
+    const data = await res.json();
+
+    const tbody = document.getElementById('tabla-historial');
+    tbody.innerHTML = '';
+
+    data.forEach(item => {
+      const fecha = item.fecha_solicitud
+        ? new Date(item.fecha_solicitud).toLocaleString('es-CO')
+        : '-';
+      const cupoTexto = item.cupo
+        ? `$${item.cupo.toLocaleString('es-CO')}`
+        : '-';
+      const colorResultado = item.resultado === 'Aprobado'
+        ? 'text-green-600'
+        : 'text-red-600';
+
+      tbody.innerHTML += `
+        <tr class="border-b border-slate-100">
+          <td class="py-2">${item.id}</td>
+          <td class="py-2">${item.cedula}</td>
+          <td class="py-2">${item.score}</td>
+          <td class="py-2 font-medium ${colorResultado}">${item.resultado}</td>
+          <td class="py-2">${cupoTexto}</td>
+          <td class="py-2 text-slate-500">${fecha}</td>
+        </tr>
+      `;
+    });
+  } catch (err) {
+    console.error('Error cargando historial:', err);
+  }
+}
+
+// Carga el historial al abrir la página
+cargarHistorial();
+</script>
+
+</body>
+</html>

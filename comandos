@@ -1,0 +1,6 @@
+
+activar el modo ven
+.\venv\Scripts\activate
+uvicorn main:app --reload
+
+
